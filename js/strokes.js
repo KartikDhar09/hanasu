@@ -28,6 +28,19 @@ function loadStrokes(ch) {
   return cache.get(ch);
 }
 
+// Small copies of a kanji with some strokes coloured, for the "How it's built" parts (v6.7). Markup from study.js:
+// <svg class="kmini" data-ch="海" data-hl="1,2,3">; this fills each one once the stroke file is in (it is usually
+// cached already, because the board on the same page asked for it first). Built with createElementNS, like the board.
+export async function fillMinis(root = document) {
+  for (const svg of root.querySelectorAll('svg.kmini[data-ch]:not([data-done])')) {
+    svg.dataset.done = '1';
+    const data = await loadStrokes(svg.dataset.ch);
+    if (!data) continue; // offline: the chip still shows the part's shape and meaning
+    const on = new Set(svg.dataset.hl.split(',').map(Number));
+    data.p.forEach((d, i) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); p.setAttribute('class', on.has(i + 1) ? 'on' : 'off'); svg.append(p); });
+  }
+}
+
 // One board per module that shows it. Only one board is on screen at a time, so the elements are found by id.
 export function createStrokeBoard() {
   let st = null; // { ch, data, step, numbers, playing, isPlaying, paths, nums }

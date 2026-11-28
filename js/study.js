@@ -9,9 +9,9 @@ import { conjugate, toRomaji, FORMS } from './conjugate.js';
 import { sayable } from './core.js';
 import { COUNTERS, COUNTER_GROUPS, COUNTER_INTRO, NUMBERS, NUMBER_KANJI } from './counters-data.js';
 import { icon } from './icons.js';
-import { createStrokeBoard, KANA, scriptOf, kanaRomaji } from './strokes.js';
+import { createStrokeBoard, fillMinis, KANA, scriptOf, kanaRomaji } from './strokes.js';
 import { KANA_ROWS, toKata } from './kana-data.js';
-import { ORIGIN, KINDS, radicalInfo } from './kanji-origin.js';
+import { ORIGIN, KINDS, PARTS, ROLES, radicalInfo } from './kanji-origin.js';
 import { RADICAL_OF } from './kanji-radicals.js';
 
 const plain = s => s.replace(/[[\]]/g, '');
@@ -202,21 +202,46 @@ export function initStudy(ctx) {
 
   // "How it's built" (v6.6, user's request 2026-11-28): the radical, the way the kanji was made, and why it looks
   // like this. Kept off the flashcards on purpose: the back of a card should stay quick to read.
+  // Stroke numbers as a short label: [1,2,3,5] → "1–3, 5".
+  const strokeLabel = s => s.reduce((out, n, i) => (i && n === s[i - 1] + 1 ? out[out.length - 1][1] = n : out.push([n, n]), out), [])
+    .map(([a, b]) => a === b ? `${a}` : `${a}–${b}`).join(', ');
+
+  // v6.7 (user, 2026-11-28: "what the radicals in the kanji mean and how combining gives us that kanji"): every part
+  // with its meaning and a small copy of the kanji showing where it sits, written as a sum: 氵 water + 毎 (sound) = 海.
+  // Picture kanji have no sum to show, so their pieces are listed as "what the strokes draw".
+  function partsHtml(k) {
+    const parts = PARTS[k.ch];
+    if (!parts) return '';
+    const picture = parts.every(p => p.role === 'p' || p.role === 'x');
+    const chip = p => `<div class="kpart">
+        <svg class="kmini" viewBox="0 0 109 109" aria-hidden="true" data-ch="${esc(k.ch)}" data-hl="${p.strokes.join(',')}"></svg>
+        <div><b${p.shape ? ' lang="ja"' : ''}>${p.shape ? esc(p.shape) : `${p.strokes.length > 1 ? 'Strokes' : 'Stroke'} ${strokeLabel(p.strokes)}`}</b>
+          <span>${esc(p.en)}</span>${ROLES[p.role] ? `<small class="krole">${ROLES[p.role]}</small>` : ''}</div>
+      </div>`;
+    if (picture) return `<p class="kparts-h">What the strokes draw</p><div class="kparts list">${parts.map(chip).join('')}</div>`;
+    return `<p class="kparts-h">The parts and what they mean</p>
+      <div class="kparts">${parts.map(chip).join('<span class="kop" aria-label="plus">+</span>')}
+        <span class="kop" aria-label="makes">=</span>
+        <div class="kpart result"><b lang="ja">${esc(k.ch)}</b><span>${esc(k.en)}</span></div>
+      </div>`;
+  }
+
   function built(ch) {
     const [num, shape] = RADICAL_OF[ch] || [];
-    const r = radicalInfo(num, shape), o = ORIGIN[ch];
-    if (!r || !o) return '';
+    const r = radicalInfo(num, shape), o = ORIGIN[ch], k = KANJI.find(x => x.ch === ch);
+    if (!r || !o || !k) return '';
     const [kind, kindJp, kindHow] = KINDS[o.kind];
     return `<h2 class="sec">How it’s built <span lang="ja">成り立ち</span></h2>
       <div class="card left kbuild">
+        ${partsHtml(k)}
+        <p class="kwhy">${esc(o.why)}</p>
+        <div class="kkind"><span class="tag">${esc(kind)} <span lang="ja">${kindJp}</span></span> <small class="muted">${esc(kindHow)}</small></div>
         <div class="krad">
           <span class="krad-ch" lang="ja">${esc(r.shape)}</span>
           <div><b>Radical <span lang="ja">部首</span></b>
             <div><span lang="ja">${esc(r.name)}</span>${S().settings.romaji ? ` <small class="ro">${toRomaji(r.name)}</small>` : ''} · ${esc(r.en)}</div>
             <small class="muted">${r.other ? `A squeezed form of <span lang="ja">${esc(r.base)}</span> · ` : ''}dictionaries list ${esc(ch)} under it</small></div>
         </div>
-        <div class="kkind"><span class="tag">${esc(kind)} <span lang="ja">${kindJp}</span></span> <small class="muted">${esc(kindHow)}</small></div>
-        <p>${esc(o.why)}</p>
       </div>`;
   }
 
@@ -238,6 +263,7 @@ export function initStudy(ctx) {
       </div>`);
     // The board replaces the big static kanji: it ends fully drawn, and shows the plain character if strokes can't load.
     board.show(k.ch);
+    fillMinis(); // after the board's request, so both share one fetch of the stroke file
   }
 
   function klearn(groupId) {

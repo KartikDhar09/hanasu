@@ -13,6 +13,7 @@ import { createStrokeBoard, fillMinis, KANA, scriptOf, kanaRomaji } from './stro
 import { KANA_ROWS, toKata } from './kana-data.js';
 import { ORIGIN, KINDS, PARTS, ROLES, radicalInfo } from './kanji-origin.js';
 import { RADICAL_OF } from './kanji-radicals.js';
+import { STORY, LOOKALIKES, soundFamilies } from './kanji-memory.js';
 
 const plain = s => s.replace(/[[\]]/g, '');
 
@@ -226,22 +227,44 @@ export function initStudy(ctx) {
       </div>`;
   }
 
+  // Sound families from the parts data, built once: shape → kanji that share it as their sound part.
+  const FAMILIES = soundFamilies(KANJI, PARTS);
+  const firstOn = c => (KANJI.find(x => x.ch === c)?.on || '').split('・')[0];
+  // A look-alike can be a part that has no page of its own (士): it is shown, but not as a link.
+  const kanjiLink = (c, here) => c === here ? `<b class="here" lang="ja">${c}</b>`
+    : !KANJI.some(x => x.ch === c) ? `<b class="part" lang="ja">${c}</b>`
+    : `<button class="klink" data-act="kanji-one" data-arg="${c}" lang="ja">${c}</button>`;
+
+  // "Remember it" (v6.8, user's request 2026-11-28: replace "How it's built" with what makes kanji easy to remember).
+  // Order is by usefulness for memory: the story, the parts it uses, kanji that share a sound, look-alikes to avoid.
+  // The history from v6.6 (why, kind, radical) is kept, but folded shut at the end.
   function built(ch) {
     const [num, shape] = RADICAL_OF[ch] || [];
     const r = radicalInfo(num, shape), o = ORIGIN[ch], k = KANJI.find(x => x.ch === ch);
     if (!r || !o || !k) return '';
     const [kind, kindJp, kindHow] = KINDS[o.kind];
-    return `<h2 class="sec">How it’s built <span lang="ja">成り立ち</span></h2>
+    const fams = Object.entries(FAMILIES).filter(([, set]) => set.includes(ch));
+    const looks = LOOKALIKES.filter(g => g.set.includes(ch));
+    return `<h2 class="sec">Remember it <span lang="ja">覚え方</span></h2>
       <div class="card left kbuild">
+        <p class="kstory">${esc(STORY[ch] || '')}</p>
         ${partsHtml(k)}
-        <p class="kwhy">${esc(o.why)}</p>
-        <div class="kkind"><span class="tag">${esc(kind)} <span lang="ja">${kindJp}</span></span> <small class="muted">${esc(kindHow)}</small></div>
-        <div class="krad">
-          <span class="krad-ch" lang="ja">${esc(r.shape)}</span>
-          <div><b>Radical <span lang="ja">部首</span></b>
-            <div><span lang="ja">${esc(r.name)}</span>${S().settings.romaji ? ` <small class="ro">${toRomaji(r.name)}</small>` : ''} · ${esc(r.en)}</div>
-            <small class="muted">${r.other ? `A squeezed form of <span lang="ja">${esc(r.base)}</span> · ` : ''}dictionaries list ${esc(ch)} under it</small></div>
-        </div>
+        ${fams.map(([sh, set]) => `<div class="kfam"><p class="kparts-h">Same sound part <span lang="ja">${esc(sh)}</span></p>
+          <div class="krow">${set.map(c => `<span class="kmember">${kanjiLink(c, ch)}<small lang="ja">${esc(firstOn(c))}</small></span>`).join('')}</div>
+          <small class="muted">Kanji with this part often share its reading. Readings drifted over the centuries, so take it as a strong hint, not a rule.</small></div>`).join('')}
+        ${looks.map(g => `<div class="klook"><p class="kparts-h">Don’t mix up</p>
+          <div class="krow">${g.set.map(c => kanjiLink(c, ch)).join('')}</div>
+          <p>${esc(g.tip)}</p></div>`).join('')}
+        <details class="fold"><summary>${icon('about')} Where it comes from <span lang="ja">成り立ち</span></summary><div class="fold-body">
+          <p class="kwhy">${esc(o.why)}</p>
+          <div class="kkind"><span class="tag">${esc(kind)} <span lang="ja">${kindJp}</span></span> <small class="muted">${esc(kindHow)}</small></div>
+          <div class="krad">
+            <span class="krad-ch" lang="ja">${esc(r.shape)}</span>
+            <div><b>Radical <span lang="ja">部首</span></b>
+              <div><span lang="ja">${esc(r.name)}</span>${S().settings.romaji ? ` <small class="ro">${toRomaji(r.name)}</small>` : ''} · ${esc(r.en)}</div>
+              <small class="muted">${r.other ? `A squeezed form of <span lang="ja">${esc(r.base)}</span> · ` : ''}dictionaries list ${esc(ch)} under it</small></div>
+          </div>
+        </div></details>
       </div>`;
   }
 
@@ -254,7 +277,7 @@ export function initStudy(ctx) {
       <div class="head">${back('kanji')}<h1>${esc(ALL_KANJI_GROUPS.find(g => g.id === k.group).title)}</h1><span class="pill">${k.level.toUpperCase()}</span></div>
       <div class="card stroke-card">
         ${board.html(k.ch)}
-        ${kanjiDetail(k, 'no-big')}
+        ${kanjiDetail(k, 'no-big no-hint')}
       </div>
       ${built(k.ch)}
       <div class="row">

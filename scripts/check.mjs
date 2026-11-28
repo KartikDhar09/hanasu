@@ -408,6 +408,25 @@ test('every kanji\'s parts cover each stroke exactly once, with a meaning and a 
   }
   assert.deepEqual(Object.keys(PARTS).filter(c => !chars.includes(c)), [], 'parts for kanji the app no longer has');
 });
+const MEMORY_MOD = await import('../js/kanji-memory.js');
+test('every kanji has a memory story; look-alike groups and sound families hold up (js/kanji-memory.js)', () => {
+  const { STORY, LOOKALIKES, soundFamilies } = MEMORY_MOD;
+  const chars = KANJI_LIST.map(k => k.ch);
+  for (const ch of chars) {
+    const t = STORY[ch];
+    assert.ok(t && t.length >= 15 && t.length <= 170, `${ch}: story should be 15–170 characters`);
+    assert.ok(!/[\u0900-\u097F]/.test(t), `${ch}: Devanagari in the story`);
+  }
+  assert.deepEqual(Object.keys(STORY).filter(c => !chars.includes(c)), [], 'stories for kanji the app no longer has');
+  for (const g of LOOKALIKES) {
+    assert.ok(g.set.length >= 2 && new Set(g.set).size === g.set.length, `look-alike group ${g.set.join('')} needs 2+ different kanji`);
+    assert.ok(g.set.some(c => chars.includes(c)), `look-alike group ${g.set.join('')} has no app kanji`); // parts like 士 may join, shown unlinked
+    for (const c of g.set) assert.ok(g.tip.includes(c), `look-alike tip for ${g.set.join('')} should mention ${c}`);
+  }
+  const fam = soundFamilies(KANJI_LIST, ORIGIN_MOD.PARTS);
+  assert.deepEqual(fam['寺'].sort(), ['待', '持', '時', '特'].sort(), '寺 family');
+  assert.ok(!fam['日'], 'leftover shapes (書\'s 日 is what is left of 者) are not sound families');
+});
 // "More ways to say it": tracks done so far (all will be covered when the batches finish).
 const WAYS_TRACKS = ['n5', 'office', 'corp'];
 const DLG_TRACKS = ['n5', 'office', 'corp']; // role-play lines done so far

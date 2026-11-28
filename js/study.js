@@ -11,6 +11,8 @@ import { COUNTERS, COUNTER_GROUPS, COUNTER_INTRO, NUMBERS, NUMBER_KANJI } from '
 import { icon } from './icons.js';
 import { createStrokeBoard, KANA, scriptOf, kanaRomaji } from './strokes.js';
 import { KANA_ROWS, toKata } from './kana-data.js';
+import { ORIGIN, KINDS, radicalInfo } from './kanji-origin.js';
+import { RADICAL_OF } from './kanji-radicals.js';
 
 const plain = s => s.replace(/[[\]]/g, '');
 
@@ -198,6 +200,26 @@ export function initStudy(ctx) {
     </div>`;
   }
 
+  // "How it's built" (v6.6, user's request 2026-11-28): the radical, the way the kanji was made, and why it looks
+  // like this. Kept off the flashcards on purpose: the back of a card should stay quick to read.
+  function built(ch) {
+    const [num, shape] = RADICAL_OF[ch] || [];
+    const r = radicalInfo(num, shape), o = ORIGIN[ch];
+    if (!r || !o) return '';
+    const [kind, kindJp, kindHow] = KINDS[o.kind];
+    return `<h2 class="sec">How it’s built <span lang="ja">成り立ち</span></h2>
+      <div class="card left kbuild">
+        <div class="krad">
+          <span class="krad-ch" lang="ja">${esc(r.shape)}</span>
+          <div><b>Radical <span lang="ja">部首</span></b>
+            <div><span lang="ja">${esc(r.name)}</span>${S().settings.romaji ? ` <small class="ro">${toRomaji(r.name)}</small>` : ''} · ${esc(r.en)}</div>
+            <small class="muted">${r.other ? `A squeezed form of <span lang="ja">${esc(r.base)}</span> · ` : ''}dictionaries list ${esc(ch)} under it</small></div>
+        </div>
+        <div class="kkind"><span class="tag">${esc(kind)} <span lang="ja">${kindJp}</span></span> <small class="muted">${esc(kindHow)}</small></div>
+        <p>${esc(o.why)}</p>
+      </div>`;
+  }
+
   function kanjiOne(ch) {
     ctx.clearSess(); st = null;
     const k = KANJI.find(x => x.ch === ch);
@@ -209,6 +231,7 @@ export function initStudy(ctx) {
         ${board.html(k.ch)}
         ${kanjiDetail(k, 'no-big')}
       </div>
+      ${built(k.ch)}
       <div class="row">
         <button class="btn" data-act="kanji-one" data-arg="${list[i - 1]?.ch || ''}" ${i ? '' : 'disabled'}>‹ ${list[i - 1]?.ch || ''}</button>
         <button class="btn" data-act="kanji-one" data-arg="${list[i + 1]?.ch || ''}" ${list[i + 1] ? '' : 'disabled'}>${list[i + 1]?.ch || ''} ›</button>

@@ -14,6 +14,8 @@ export const DEPS = {
     "kana-data.js",
     "kanji-data.js",
     "kanji-n4.js",
+    "kanji-origin.js",
+    "kanji-radicals.js",
     "kanji-readings.js",
     "particles-data.js",
     "strokes.js",

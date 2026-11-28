@@ -477,6 +477,12 @@ details.answers .phrases { margin-top: 8px; }
 /* Offline without the stroke file: the plain character fills the board (the kanji page has no other big copy since v6.5). */
 .board-fallback { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 6rem; }
 .stroke-card .kdetail { margin-top: 4px; }
+/* Kanji page "How it's built" (v6.6): radical shape at kanji size beside its name, then the kind of kanji and the why. */
+.kbuild { display: grid; gap: 10px; }
+.krad { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.krad-ch { font-family: var(--jp); font-size: 2.6rem; line-height: 1; min-width: 3.4rem; text-align: center; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.kkind small { display: block; margin-top: 4px; }
+.kbuild p { margin: 0; }
 
 /* ---------- Speak tab ---------- */
 .speak-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }

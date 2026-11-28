@@ -369,6 +369,28 @@ test('every kanji and basic kana has stroke-order data with only drawing command
   }
   assert.equal(readdirSync('strokes').length, chars.length, 'stroke files for characters the app no longer has');
 });
+const ORIGIN_MOD = await import('../js/kanji-origin.js');
+const { RADICAL_OF } = await import('../js/kanji-radicals.js');
+test('every kanji has a radical and a "how it\'s built" line (js/kanji-origin.js, scripts/kanji-radicals.mjs)', () => {
+  const { ORIGIN, RADICALS, KINDS, radicalInfo } = ORIGIN_MOD;
+  const chars = KANJI_LIST.map(k => k.ch);
+  for (const ch of chars) {
+    const o = ORIGIN[ch];
+    assert.ok(o, `${ch}: no origin line`);
+    assert.ok(KINDS[o.kind], `${ch}: unknown kind ${o.kind}`);
+    assert.ok(o.why.length >= 20 && o.why.length <= 170, `${ch}: why line should be 20–170 characters`);
+    assert.ok(!/[\u0900-\u097F]/.test(o.why), `${ch}: Devanagari in the why line`);
+    assert.ok(RADICAL_OF[ch], `${ch}: no radical (run scripts/kanji-radicals.mjs)`);
+    const [num, shape] = RADICAL_OF[ch];
+    const r = RADICALS[num];
+    assert.ok(r, `${ch}: radical ${num} missing from RADICALS`);
+    assert.ok(shape === r[0] || r[3]?.[shape], `${ch}: radical shape ${shape} is not ${r[0]} or a known variant of it`);
+    const info = radicalInfo(num, shape);
+    assert.ok(/^[ぁ-ゖー・]+$/.test(info.name) && info.en, `${ch}: radical ${shape} needs a kana name and a meaning`);
+  }
+  assert.deepEqual(Object.keys(ORIGIN).filter(c => !chars.includes(c)), [], 'origin lines for kanji the app no longer has');
+  assert.deepEqual(Object.keys(RADICAL_OF).filter(c => !chars.includes(c)), [], 'radicals for kanji the app no longer has');
+});
 // "More ways to say it": tracks done so far (all will be covered when the batches finish).
 const WAYS_TRACKS = ['n5', 'office', 'corp'];
 const DLG_TRACKS = ['n5', 'office', 'corp']; // role-play lines done so far

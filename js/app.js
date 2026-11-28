@@ -464,9 +464,9 @@ const CREDITS = [
   ['sounds', 'VOICEVOX:冥鳴ひまり', 'Listening conversations (woman).', 'https://meimeihimari.wixsite.com/himari/terms-of-use', 'Terms of use'],
   ['sounds', 'VOICEVOX:青山龍星', 'Listening conversations (man).', 'https://www.virvoxproject.com/voicevox%E3%81%AE%E5%88%A9%E7%94%A8%E8%A6%8F%E7%B4%84', 'Terms of use'],
   ['play', 'VOICEVOX', 'Free Japanese speech engine used to record the voices.', 'https://voicevox.hiroshiba.jp/', 'voicevox.hiroshiba.jp'],
-  ['strokes', 'KanjiVG', 'Stroke order for every kanji. © Ulrich Apel and contributors, CC BY-SA 3.0.', 'https://kanjivg.tagaini.net/', 'kanjivg.tagaini.net'],
+  ['strokes', 'KanjiVG', 'Stroke order for every kanji and kana, and the shape each radical takes. © Ulrich Apel and contributors, CC BY-SA 3.0.', 'https://kanjivg.tagaini.net/', 'kanjivg.tagaini.net'],
   ['learn', 'Lucide', 'Interface icons (tabs, buttons, board). © Lucide Contributors, ISC licence; portions © Cole Bemis (Feather, MIT).', 'https://lucide.dev/license', 'lucide.dev'],
-  ['study', 'KANJIDIC2', 'Kanji readings used to place furigana over each kanji. © Electronic Dictionary Research and Development Group, CC BY-SA 4.0.', 'https://www.edrdg.org/edrdg/licence.html', 'Licence'],
+  ['study', 'KANJIDIC2', 'Kanji readings used to place furigana over each kanji, and each kanji’s dictionary radical. © Electronic Dictionary Research and Development Group, CC BY-SA 4.0.', 'https://www.edrdg.org/edrdg/licence.html', 'Licence'],
   ['speak', 'Your device’s voice', 'Speaks lines without a recording (your own words in the sentence builder, your name).', '', ''],
   ['vocab', 'Emoji', 'Word pictures come from your device’s emoji font.', '', ''],
 ];

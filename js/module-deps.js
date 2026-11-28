@@ -13,6 +13,7 @@ export const DEPS = {
     "furigana.js",
     "kana-data.js",
     "kanji-data.js",
+    "kanji-memory.js",
     "kanji-n4.js",
     "kanji-origin.js",
     "kanji-radicals.js",

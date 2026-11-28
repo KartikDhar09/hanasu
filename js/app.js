@@ -634,7 +634,6 @@ const LOADERS = {
     markLevel: (p, i, done) => PATH_IDS.includes(p) ? syncProgress({ level: { path: p, i, done } }) : Promise.resolve(false),
     resetPath: p => PATH_IDS.includes(p) ? syncProgress({ reset: p }) : Promise.resolve(false),
   })),
-  strokes: () => import('./strokes.js').then(m => m.initStrokes(shared())),
   search: () => import('./search.js').then(m => m.initSearch(shared())),
   board: () => import('./board.js').then(m => m.initBoard(shared())),
   lessons: () => import('./lessons.js').then(m => m.initLessons({
@@ -654,7 +653,7 @@ function loadSection(name) {
 }
 const loadAll = () => loadPhrases().then(() => Promise.all(Object.keys(LOADERS).map(loadSection)));
 const moduleFor = h => /^speak/.test(h) ? 'speaking' : /^jlpt\/(reading|listening|mock)/.test(h) ? 'exam'
-  : /^jlpt/.test(h) ? 'jlpt' : /^(study|particle|verb|grammar|kanji|counter)/.test(h) ? 'study' : /^write/.test(h) ? 'strokes'
+  : /^jlpt/.test(h) ? 'jlpt' : /^(study|particle|verb|grammar|kanji|counter|write)/.test(h) ? 'study'
   : /^path\//.test(h) ? 'path' : /^lessons/.test(h) ? 'lessons' : h === 'search' ? 'search' : h === 'board' ? 'board' : null;
 
 // Runs an action; one that belongs to a section not loaded yet loads the sections first.

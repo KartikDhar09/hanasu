@@ -11,10 +11,12 @@ export const DEPS = {
     "conjugate.js",
     "counters-data.js",
     "furigana.js",
+    "kana-data.js",
     "kanji-data.js",
     "kanji-n4.js",
     "kanji-readings.js",
     "particles-data.js",
+    "strokes.js",
     "study.js",
     "verbs-data.js"
   ],
@@ -68,13 +70,6 @@ export const DEPS = {
     "vocab-life.js",
     "vocab-n4.js",
     "vocab-n5.js"
-  ],
-  strokes: [
-    "conjugate.js",
-    "kana-data.js",
-    "kanji-data.js",
-    "kanji-n4.js",
-    "strokes.js"
   ],
   path: [
     "conjugate.js",

@@ -474,6 +474,9 @@ details.answers .phrases { margin-top: 8px; }
 .stroke-count { text-align: center; color: var(--muted); font-size: .9rem; min-height: 1.4em; }
 .stroke-controls .btn.primary { min-width: 120px; }
 .stroke-card .row { flex-wrap: wrap; gap: 6px 10px; }
+/* Offline without the stroke file: the plain character fills the board (the kanji page has no other big copy since v6.5). */
+.board-fallback { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 6rem; }
+.stroke-card .kdetail { margin-top: 4px; }
 
 /* ---------- Speak tab ---------- */
 .speak-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }

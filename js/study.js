@@ -1,4 +1,4 @@
-// Particles, Verbs, Counters and Kanji sections. Shared helpers come from app.js via ctx.
+// Particles, Verbs, Counters and Kanji sections (Kanji includes stroke order for kanji and kana since v6.5). Shared helpers come from app.js via ctx.
 // No quizzes since v6.0 (the user's choice, 2026-10-25): explanations, examples to hear and kanji flashcards only.
 import { PARTICLES, PARTICLES_INTRO } from './particles-data.js';
 import { furigana, markBrackets } from './furigana.js';
@@ -9,6 +9,8 @@ import { conjugate, toRomaji, FORMS } from './conjugate.js';
 import { sayable } from './core.js';
 import { COUNTERS, COUNTER_GROUPS, COUNTER_INTRO, NUMBERS, NUMBER_KANJI } from './counters-data.js';
 import { icon } from './icons.js';
+import { createStrokeBoard, KANA, scriptOf, kanaRomaji } from './strokes.js';
+import { KANA_ROWS, toKata } from './kana-data.js';
 
 const plain = s => s.replace(/[[\]]/g, '');
 
@@ -19,6 +21,7 @@ export function initStudy(ctx) {
   const ro = text => S().settings.romaji ? `<div class="ro">${esc(text)}</div>` : '';
   const kanaLine = (kana, jp) => S().settings.kana && kana !== jp ? `<div class="kana" lang="ja">${esc(kana)}</div>` : '';
   let st = null; // current flashcard state for this module
+  const board = createStrokeBoard(); // stroke order on kanji pages and kana stroke pages
 
   // Japanese with the taught particle highlighted; blank = show a gap instead.
   const mark = (s, blank) => esc(s).replace(/\[(.+?)\]/g, (_, p) => blank ? '<span class="gap">？</span>' : `<mark>${p}</mark>`);
@@ -51,8 +54,7 @@ export function initStudy(ctx) {
       </div>
       <h2 class="sec">Kanji <span lang="ja">漢字</span></h2>
       <div class="speak-grid">
-        <button class="scard" data-act="kanji"><span lang="ja" class="pch">漢</span><b>Kanji</b><small>${KANJI.length} N5 and N4 kanji with readings, examples and flashcards</small></button>
-        <button class="scard" data-act="stroke-tab">${icon('strokes')}<b>Stroke order</b><small>Watch every kanji, hiragana and katakana drawn stroke by stroke</small></button>
+        <button class="scard" data-act="kanji"><span lang="ja" class="pch">漢</span><b>Kanji and stroke order</b><small>${KANJI.length} N5 and N4 kanji with readings, examples, flashcards and stroke order, plus hiragana and katakana strokes</small></button>
       </div>`);
   }
 
@@ -124,25 +126,61 @@ export function initStudy(ctx) {
       </button>`).join('')}</div>`);
   }
 
-  // ================= Kanji =================
+  // ================= Kanji and stroke order =================
+  // One screen since v6.5 (the separate Strokes screen was merged in, user's request 2026-11-28): N5 / N4 list the
+  // kanji, ひらがな / カタカナ list the basic kana, and every character's page carries its stroke-order board.
+  const LEVELS = ['n5', 'n4', 'hira', 'kata'];
+  const LABEL = { hira: 'ひらがな', kata: 'カタカナ' };
   let kLevel = 'n5'; // chosen level, for this visit only
   const klevel = () => kLevel;
-  const levelKanji = () => KANJI.filter(k => k.level === klevel());
+  // Flashcards only exist for kanji; on a kana level the button isn't offered, but keep this safe anyway.
+  const levelKanji = () => KANJI.filter(k => k.level === (KANA[kLevel] ? 'n5' : kLevel));
 
   function kanji() {
     ctx.clearSess(); st = null;
-    render(`
-      <div class="head">${back('study')}<h1>Kanji <span lang="ja">漢字</span></h1></div>
-      <details class="fold"><summary>${icon('tip')} How kanji work</summary><div class="fold-body">${esc(KANJI_INTRO.en)}${hg(KANJI_INTRO.hg, 'hi intro-hg')}</div></details>
-      <div class="seg">${['n5', 'n4'].map(l => `<button class="${l === klevel() ? 'on' : ''}" data-act="kanji-level" data-arg="${l}">${l.toUpperCase()} · ${KANJI.filter(k => k.level === l).length} kanji</button>`).join('')}</div>
+    const lv = klevel();
+    const seg = `<div class="seg">${LEVELS.map(l => `<button class="${l === lv ? 'on' : ''}" data-act="kanji-level" data-arg="${l}"${LABEL[l] ? ' lang="ja"' : ''}>${LABEL[l] || `${l.toUpperCase()} · ${KANJI.filter(k => k.level === l).length}`}</button>`).join('')}</div>`;
+    const kana = () => `<p class="muted small">${lv === 'hira' ? 'Hiragana' : 'Katakana'}: the 46 basic shapes. Voiced sounds (が, ぱ…) are the same shapes with the two dots or the small circle added last, top right. Tap one to watch it drawn.</p>
+      <div class="kchart">${KANA_ROWS.map(r => r.split('').map(ch => {
+        if (ch === '・') return '<span class="kcell empty"></span>';
+        const c = lv === 'kata' ? toKata(ch) : ch;
+        return `<button class="kcell" data-act="kana-strokes" data-arg="${c}"><b lang="ja">${c}</b><small>${kanaRomaji(ch)}</small></button>`;
+      }).join('')).join('')}</div>`;
+    const kanjiList = () => `<p class="muted small">Tap a kanji for its readings, examples and stroke order.</p>
       <div class="row">
         <button class="btn primary" data-act="klearn" data-arg="">${icon('learn')} Flashcards</button>
       </div>
-      ${ALL_KANJI_GROUPS.filter(g => g.level === klevel()).map(g => `
+      ${ALL_KANJI_GROUPS.filter(g => g.level === lv).map(g => `
         <h2 class="sec">${esc(g.title)}${S().settings.hindi ? ` <small class="muted" lang="hi-Latn">${esc(g.hg)}</small>` : ''}</h2>
         <div class="kgrid">${g.kanji.map(k => `<button class="ktile" data-act="kanji-one" data-arg="${k[0]}">
           <span lang="ja">${k[0]}</span><small>${esc(k[3].split(' /')[0])}</small></button>`).join('')}</div>
-        <button class="btn small ghost" data-act="klearn" data-arg="${g.id}">${icon('learn')} Learn this group</button>`).join('')}`);
+        <button class="btn small ghost" data-act="klearn" data-arg="${g.id}">${icon('learn')} Learn this group</button>`).join('')}`;
+    render(`
+      <div class="head">${back('study')}<h1>Kanji <span lang="ja">漢字</span></h1></div>
+      <details class="fold"><summary>${icon('tip')} How kanji work</summary><div class="fold-body">${esc(KANJI_INTRO.en)}${hg(KANJI_INTRO.hg, 'hi intro-hg')}
+        <p>Kanji and kana are written in a fixed order: top to bottom, left to right, horizontal before vertical.</p></div></details>
+      ${seg}
+      ${KANA[lv] ? kana() : kanjiList()}`);
+  }
+
+  // A kana's stroke page: the board, the sound, and the neighbours in the 46.
+  function kanaOne(ch) {
+    ctx.clearSess(); st = null;
+    const script = scriptOf(ch);
+    kLevel = script; // back goes to the same chart
+    const list = KANA[script], i = list.indexOf(ch);
+    render(`
+      <div class="head">${back('kanji')}<h1>Stroke order</h1><span class="pill" lang="ja">${LABEL[script]}</span></div>
+      <div class="card stroke-card">
+        <div class="kmean">${esc(kanaRomaji(ch))}</div>
+        <div class="muted small" lang="ja">${script === 'hira' ? 'ひらがな · hiragana' : 'カタカナ · katakana'}</div>
+        ${board.html(ch, `<button class="btn small ghost" data-act="say-text" data-arg="${esc(ch)}">${icon('play')} Hear it</button>`)}
+      </div>
+      <div class="row">
+        <button class="btn" data-act="kana-strokes" data-arg="${list[i - 1] || ''}" ${i ? '' : 'disabled'}>‹ ${list[i - 1] || ''}</button>
+        <button class="btn" data-act="kana-strokes" data-arg="${list[i + 1] || ''}" ${list[i + 1] ? '' : 'disabled'}>${list[i + 1] || ''} ›</button>
+      </div>`);
+    board.show(ch);
   }
 
   function kanjiDetail(k, cls = '') {
@@ -167,12 +205,16 @@ export function initStudy(ctx) {
     const list = KANJI.filter(x => x.group === k.group), i = list.indexOf(k);
     render(`
       <div class="head">${back('kanji')}<h1>${esc(ALL_KANJI_GROUPS.find(g => g.id === k.group).title)}</h1><span class="pill">${k.level.toUpperCase()}</span></div>
-      <div class="card">${kanjiDetail(k)}</div>
-      <button class="btn" data-act="stroke-open" data-arg="${k.ch}">${icon('strokes')} Stroke order</button>
+      <div class="card stroke-card">
+        ${board.html(k.ch)}
+        ${kanjiDetail(k, 'no-big')}
+      </div>
       <div class="row">
         <button class="btn" data-act="kanji-one" data-arg="${list[i - 1]?.ch || ''}" ${i ? '' : 'disabled'}>‹ ${list[i - 1]?.ch || ''}</button>
         <button class="btn" data-act="kanji-one" data-arg="${list[i + 1]?.ch || ''}" ${list[i + 1] ? '' : 'disabled'}>${list[i + 1]?.ch || ''} ›</button>
       </div>`);
+    // The board replaces the big static kanji: it ends fully drawn, and shows the plain character if strokes can't load.
+    board.show(k.ch);
   }
 
   function klearn(groupId) {
@@ -273,7 +315,9 @@ export function initStudy(ctx) {
     verb: i => ctx.go('verb/' + i),
     kanji: () => ctx.go('kanji'),
     'kanji-one': ch => ch && ctx.go('kanji/' + encodeURIComponent(ch)),
-    'kanji-level': l => { kLevel = l === 'n4' ? 'n4' : 'n5'; kanji(); },
+    'kanji-level': l => { kLevel = LEVELS.includes(l) ? l : 'n5'; kanji(); },
+    'kana-strokes': ch => ch && ctx.go('kanji/' + encodeURIComponent(ch)),
+    ...board.actions,
     klearn: g => klearn(g),
     kreveal: () => kreveal(),
     kgrade: g => kgrade(g),
@@ -291,9 +335,15 @@ export function initStudy(ctx) {
     if (h.startsWith('counter/') && COUNTERS.some(c => c.id === h.slice(8))) return counter(h.slice(8)), true;
     if (h === 'verbs') return verbs(), true;
     if (h.startsWith('verb/') && VERBS[+h.slice(5)]) return verb(h.slice(5)), true;
-    if (h === 'kanji') return kanji(), true;
-    if (h === 'kanji/n4') { kLevel = 'n4'; return kanji(), true; }
-    if (h.startsWith('kanji/')) { try { return kanjiOne(decodeURIComponent(h.slice(6))), true; } catch (_) { return kanji(), true; } }
+    // #write… were the old Strokes screen's links (path steps, bookmarks): they now open the same place under Kanji.
+    const k = h === 'write' ? 'kanji' : h.startsWith('write/') ? 'kanji/' + h.slice(6) : h;
+    if (k === 'kanji') return kanji(), true;
+    if (['kanji/n4', 'kanji/hira', 'kanji/kata'].includes(k)) { kLevel = k.slice(6); return kanji(), true; }
+    if (k.startsWith('kanji/')) {
+      let ch;
+      try { ch = decodeURIComponent(k.slice(6)); } catch (_) { return kanji(), true; }
+      return (scriptOf(ch) ? kanaOne(ch) : kanjiOne(ch)), true;
+    }
     return false;
   }
 
@@ -304,7 +354,7 @@ export function initStudy(ctx) {
     return true;
   }
 
-  return { actions, route, rerender, clear() { st = null; }, keydown(e) {
+  return { actions, route, rerender, clear() { st = null; board.clear(); }, keydown(e) {
     if (st?.kind !== 'klearn') return false;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!st.revealed) kreveal(); return true; }
     if (st.revealed && '12'.includes(e.key)) { kgrade(e.key === '1' ? 'again' : 'ok'); return true; }

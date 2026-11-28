@@ -391,6 +391,23 @@ test('every kanji has a radical and a "how it\'s built" line (js/kanji-origin.js
   assert.deepEqual(Object.keys(ORIGIN).filter(c => !chars.includes(c)), [], 'origin lines for kanji the app no longer has');
   assert.deepEqual(Object.keys(RADICAL_OF).filter(c => !chars.includes(c)), [], 'radicals for kanji the app no longer has');
 });
+test('every kanji\'s parts cover each stroke exactly once, with a meaning and a known role (PARTS in js/kanji-origin.js)', () => {
+  const { PARTS, ROLES } = ORIGIN_MOD;
+  const chars = KANJI_LIST.map(k => k.ch);
+  for (const ch of chars) {
+    const parts = PARTS[ch];
+    assert.ok(parts?.length, `${ch}: no parts`);
+    const n = JSON.parse(readFileSync(strokeMod.strokeFile(ch), 'utf8')).p.length;
+    const all = parts.flatMap(p => p.strokes).sort((a, b) => a - b);
+    assert.deepEqual(all, Array.from({ length: n }, (_, i) => i + 1), `${ch}: parts must cover strokes 1–${n} once each (KanjiVG order)`);
+    for (const p of parts) {
+      assert.ok(p.role in ROLES, `${ch}: unknown role ${p.role}`);
+      assert.ok(p.en && !/[\u0900-\u097F]/.test(p.en), `${ch}: part needs an English meaning`);
+      assert.ok(!p.shape || !/[A-Za-z]/.test(p.shape), `${ch}: part shape ${p.shape} should be the written shape`);
+    }
+  }
+  assert.deepEqual(Object.keys(PARTS).filter(c => !chars.includes(c)), [], 'parts for kanji the app no longer has');
+});
 // "More ways to say it": tracks done so far (all will be covered when the batches finish).
 const WAYS_TRACKS = ['n5', 'office', 'corp'];
 const DLG_TRACKS = ['n5', 'office', 'corp']; // role-play lines done so far

@@ -354,3 +354,306 @@ export function radicalInfo(num, shape) {
   const [base, name, en, alt = {}] = r;
   return { num, shape, base, name: alt[shape] || name, en, other: shape !== base };
 }
+
+// The parts of each kanji, in stroke order: shape:strokes:meaning:role, separated by ";".
+// shape = the part as written (empty when it is just some strokes of a picture); strokes = 1-based stroke numbers
+// ("1-3,8"), which must cover every stroke exactly once (check.mjs counts them against /strokes); role =
+// m meaning · s sound · ms both · p piece of a picture · x leftover shape that no longer means anything on its own.
+// Stroke numbers follow KanjiVG, so a part lights up exactly where it sits on the kanji page.
+const PARTS_TEXT = `
+一|一:1:one line:p
+二|二:1-2:two lines:p
+三|三:1-3:three lines:p
+四|囗:1-2,5:a mouth:p;儿:3-4:breath coming out:p
+五|二:1,4:a line at the top and bottom:p;:2-3:the cross between them:p
+六|亠:1-2:the roof of a hut:p;八:3-4:its walls:p
+七|一:1:the line:p;乙:2:the line cutting through it, its tail bent later:p
+八|八:1-2:two strokes moving apart:p
+九|九:1-2:a bent arm:p
+十|:2:the original upright line:p;:1:the crossbar, added later:p
+百|一:1:one:m;白:2-6:white:s
+千|:1,3:a person 人, squeezed:s;:2:one line for one thousand:m
+万|万:1-3:a short form of 萬 (a scorpion):x
+円|円:1-4:a short form of 圓 (round):x
+日|:1-2,4:the round sun, squared off:p;:3:the dot in the middle, now a line:p
+月|:1-2:the curve of the crescent:p;:3-4:the marks inside it:p
+火|:1-2:sparks:p;:3-4:the flames:p
+水|:1:the main stream:p;:2-4:the ripples on both sides:p
+木|:1:the branches:p;:2:the trunk:p;:3-4:the roots:p
+金|今:1-3:now:s;土:4-5,8:earth:m;:6-7:two nuggets of metal:p
+土|:1-2:the lump of earth:p;:3:the ground:p
+年|年:1-6:a person carrying grain, squeezed into one shape:x
+時|日:1-4:sun:m;寺:5-10:temple:s
+分|八:1-2:parting:m;刀:3-4:knife:m
+半|八:1-2:parting:m;:3-5:an ox 牛, simplified:m
+今|人:1-2:a lid:p;:3-4:what the lid covers:p
+午|午:1-4:a pestle:p
+前|:1-3:a foot (once 止):m;月:4-7:a boat (once 舟):m;刂:8-9:knife:m
+後|彳:1-3:step:m;幺:4-6:a small thread:m;夂:7-9:dragging feet:m
+毎|:1-2:a sprout:m;母:3-6:mother:s
+週|周:1-8:all the way round:ms;⻌:9-11:walk:m
+何|亻:1-2:person:m;可:3-7:can:s
+人|:1:head, back and one leg:p;:2:the other leg:p
+男|田:1-5:rice field:m;力:6-7:strength:m
+女|女:1-3:a woman kneeling, hands crossed:p
+子|:1:the head:p;:2:the body, wrapped up:p;:3:the arms:p
+父|父:1-4:a hand holding an axe or stick:p
+母|:1-2,4:a woman 女:p;:3,5:two dots for breasts:p
+友|:1-2:a hand:m;又:3-4:another hand:m
+名|夕:1-3:evening:m;口:4-6:mouth:m
+先|:1-4:a foot, squeezed:m;儿:5-6:person:m
+生|:1-4:the sprout and its leaves:p;:5:the ground:p
+学|⺍:1-3:hands passing on lessons, simplified:m;冖:4-5:roof:m;子:6-8:child:m
+会|人:1-2:a lid:p;:3-6:food stacked in the pot, simplified:p
+社|礻:1-4:altar:m;土:5-7:earth:m
+語|言:1-7:words:m;吾:8-14:I, me:s
+上|:1-2:the mark pointing up:p;:3:the base line:p
+下|:1:the base line:p;:2-3:the mark pointing down:p
+中|口:1-3:the box (a camp):p;:4:the line through the middle:p
+外|夕:1-3:evening:m;卜:4-5:a fortune-telling crack:m
+右|:1-2:right hand:m;口:3-5:mouth:m
+左|:1-2:left hand:m;工:3-5:tool:m
+東|東:1-8:a sack tied at both ends:p
+西|西:1-6:a nest or basket:p
+南|南:1-9:a hanging bell or drum:p
+北|:1-3:one person, facing left:p;匕:4-5:another person, facing right:p
+国|囗:1-2,8:borders:m;玉:3-7:jewel:m
+駅|馬:1-10:horse:m;尺:11-14:from 睪:s
+店|广:1-3:shelter:m;占:4-8:fortune-telling:s
+道|首:1-9:head:ms;⻌:10-12:walk:m
+口|口:1-3:an open mouth:p
+山|:1:the tall middle peak:p;:2-3:the lower peaks either side:p
+川|:1,3:the two banks:p;:2:the water between them:p
+天|一:1:the sky above the head:m;大:2-4:a big person:m
+気|气:1-4:steam:m;乂:5-6:stands in for rice 米:x
+雨|:1:the sky:p;:2-4:the cloud:p;:5-8:raindrops:p
+花|艹:1-3:plant:m;化:4-7:change:ms
+電|雨:1-8:rain:m;:9-13:a lightning bolt:m
+車|:1,6:the two wheels, seen from above:p;:2-5:the body of the cart:p;:7:the axle:p
+本|木:1-4:tree:m;:5:a mark at the root:m
+手|:1-3:the fingers:p;:4:the arm:p
+目|:1-2,5:the outline of the eye:p;:3-4:the lines inside it:p
+耳|耳:1-6:an ear:p
+行|彳:1-3:the left half of a crossroads:p;:4-6:the right half:p
+来|来:1-7:a wheat plant:p
+食|:1-2:the lid:p;:3-9:the bowl of food:p
+飲|飠:1-8:food:m;欠:9-12:a wide-open mouth:m
+見|目:1-5:eye:m;儿:6-7:person:m
+聞|門:1-8:gate:s;耳:9-14:ear:m
+読|言:1-7:words:m;売:8-14:sell (from 賣):s
+書|聿:1-6:a hand holding a brush:m;日:7-10:what's left of 者:s
+話|言:1-7:words:m;舌:8-13:tongue:m
+言|:1-4:the words coming out:p;口:5-7:mouth:p
+買|罒:1-5:net:m;貝:6-12:shell (money):m
+休|亻:1-2:person:m;木:3-6:tree:m
+出|出:1-5:a foot stepping out of a pit:p
+入|入:1-2:a wedge pointing in:p
+立|:1-4:a person standing (once 大):p;:5:the ground:p
+大|:1:the arms:p;:2-3:the body and legs:p
+小|小:1-3:three small bits:p
+長|長:1-8:an old person with long hair:p
+高|高:1-10:a tall tower on a raised base:p
+安|宀:1-3:roof:m;女:4-6:woman:m
+新|:1-9:亲:s;斤:10-13:axe:m
+古|十:1-2:ten:m;口:3-5:mouth:m
+多|夕:1-3:a piece of meat:m;夕:4-6:another piece:m
+少|小:1-3:small:m;:4:a stroke taking some away:m
+白|白:1-5:origin debated (an acorn, a thumbnail or sunlight):p
+間|門:1-8:gate:m;日:9-12:sun:m
+校|木:1-4:tree, wood:m;交:5-10:cross:s
+仕|亻:1-2:person:m;士:3-5:a man in service:ms
+事|事:1-8:a hand holding a tool or tally stick:p
+働|亻:1-2:person:m;動:3-13:move:ms
+員|口:1-3:a round mouth:m;貝:4-10:a pot (not a shell here):m
+議|言:1-7:words:m;義:8-20:right conduct:s
+料|米:1-6:rice:m;斗:7-10:ladle:m
+用|用:1-5:origin debated (a fence or a bucket):p
+意|音:1-9:sound:m;心:10-13:heart:m
+発|癶:1-5:spread legs:m;:6-9:a bow shooting, simplified:m
+送|:1-6:two hands holding something up:m;⻌:7-9:walk:m
+勉|免:1-8:escape:s;力:9-10:strength:m
+強|弓:1-3:bow:m;厶:4-5:part of the old shape:x;虫:6-11:insect:m
+試|言:1-7:words:m;式:8-13:ceremony:s
+験|馬:1-10:horse:m;:11-18:㑒:s
+問|門:1-8:gate:s;口:9-11:mouth:m
+題|是:1-9:this, right:s;頁:10-18:head:m
+答|竹:1-6:bamboo:m;合:7-12:fit:ms
+教|:1-7:a child 子 with lessons over its head:m;攵:8-11:a hand with a stick:m
+習|羽:1-6:wings:m;白:7-11:once 自, self:m
+家|宀:1-3:roof:m;豕:4-10:pig:m
+住|亻:1-2:person:m;主:3-7:master:s
+所|戸:1-4:door:s;斤:5-8:axe:m
+方|方:1-4:origin debated (a plough, or two boats tied together):p
+洗|氵:1-3:water:m;先:4-9:ahead:s
+服|月:1-4:once a boat 舟:m;:5-8:𠬝:s
+着|着:1-12:a form of 著 (plant 艹 + 者):x
+色|:1-2:a person standing over:m;巴:3-6:a kneeling person:m
+音|立:1-5:words 言, squeezed:m;日:6-9:a mouth with a line in it:m
+楽|:1-9:drums, simplified:p;木:10-13:the wooden stand:p
+歌|哥:1-10:elder brother:s;欠:11-14:a wide-open mouth:m
+物|牛:1-4:ox:m;勿:5-8:do not:s
+朝|:1-8:the sun rising in the grass:m;月:9-12:moon:m
+昼|:1-4:once a brush 聿:m;旦:5-9:the sun above the horizon:m
+夜|:1-4,8:from 亦:s;夕:5-7:evening:m
+春|:1-5:plants pushing up:m;日:6-9:sun:m
+夏|:1-7:a head in a big mask:p;夂:8-10:feet:p
+秋|禾:1-5:grain:m;火:6-9:fire:m
+冬|夂:1-3:a thread tied off at the end:m;冫:4-5:ice:m
+走|:1-3:a person swinging their arms (now 土):m;:4-7:a foot (once 止):m
+歩|止:1-4:a foot:m;:5-8:another foot, turned round:m
+動|重:1-9:heavy:s;力:10-11:strength:m
+止|止:1-4:a footprint:p
+乗|乗:1-9:a person standing on top of a tree:p
+降|⻖:1-3:hill:m;夅:4-10:two feet pointing down:m
+通|甬:1-7:甬:s;⻌:8-10:walk:m
+運|軍:1-9:army:s;⻌:10-12:walk:m
+転|車:1-7:cart:m;云:8-11:from 專:s
+急|:1-5:catch up (once 及):s;心:6-9:heart:m
+思|田:1-5:once the soft top of a baby's head:m;心:6-9:heart:m
+考|耂:1-4:old person:m;丂:5-6:丂:s
+知|矢:1-5:arrow:m;口:6-8:mouth:m
+体|亻:1-2:person:m;本:3-7:root:m
+頭|豆:1-7:bean:s;頁:8-16:head:m
+顔|彦:1-9:彦:s;頁:10-18:head:m
+病|疒:1-5:a person sick in bed:m;丙:6-10:丙:s
+院|⻖:1-3:hill:m;完:4-10:complete:s
+医|匸:1,7:a box:m;矢:2-6:arrow:m
+薬|艹:1-3:plant:m;楽:4-16:music:s
+海|氵:1-3:water:m;毎:4-9:every:s
+空|穴:1-5:hole:m;工:6-8:craft:s
+町|田:1-5:rice field:m;丁:6-7:丁:s
+世|世:1-5:three tens joined:p
+界|田:1-5:rice field:m;介:6-9:between:s
+地|土:1-3:earth:m;也:4-6:也:s
+図|囗:1-2,7:frame:m;:3-6:the plan inside:m
+明|日:1-4:sun:m;月:5-8:moon:m
+重|重:1-9:a person carrying a heavy sack:p
+軽|車:1-7:cart:m;圣:8-12:from 巠:s
+弱|弓:1-3,6-8:two bows:p;冫:4-5,9-10:their decorations:p
+近|斤:1-4:axe:s;⻌:5-7:walk:m
+遠|袁:1-10:袁:s;⻌:11-13:walk:m
+広|广:1-3:shelter:m;厶:4-5:what's left of 黄:s
+悪|亜:1-7:亜:s;心:8-11:heart:m
+早|日:1-4:sun:m;十:5-6:origin debated (a helmet or a plant):p
+自|自:1-6:a nose:p
+者|者:1-8:origin debated (firewood in a stove):p
+私|禾:1-5:grain:m;厶:6-7:my own:ms
+主|:1:the flame:p;王:2-5:the lamp stand:p
+親|:1-9:亲:s;見:10-16:see:m
+族|:1-6:a flag:m;矢:7-11:arrow:m
+兄|口:1-3:a big mouth:m;儿:4-5:a kneeling person:m
+弟|弟:1-7:a cord wound round a stick:p
+姉|女:1-3:woman:m;市:4-8:market:s
+妹|女:1-3:woman:m;未:4-8:not yet:s
+力|力:1-2:a plough or a strong arm:p
+心|心:1-4:a heart:p
+元|二:1-2:the head:m;儿:3-4:person:m
+牛|牛:1-4:a cow's head with horns:p
+魚|:1-2:the head:p;田:3-7:the scaly body:p;灬:8-11:the tail:p
+鳥|:1-7:the head, eye and body:p;灬:8-11:the tail feathers:p
+犬|大:1-3:the dog standing up:p;:4:its ear:p
+肉|肉:1-6:a slab of meat:p
+茶|艹:1-3:plant:m;:4-9:from 余:s
+飯|飠:1-8:food:m;反:9-12:against:s
+味|口:1-3:mouth:m;未:4-8:not yet:s
+野|里:1-7:village:m;予:8-11:in advance:s
+田|:1-2,5:the edge of the paddies:p;:3-4:the paths between them:p
+赤|:1-3:big (once 大):m;:4-7:fire (once 火):m
+青|:1-4:a plant shoot:m;月:5-8:red ore (once 丹):s
+黒|:1-7:a chimney black with soot:m;灬:8-11:fire:m
+真|真:1-10:origin debated (a spoon over a full pot):p
+同|冂:1-2:a cover:m;一:3:one:m;口:4-6:mouth:m
+不|不:1-4:origin debated (the base of a flower):p
+特|牛:1-4:bull:m;寺:5-10:temple:s
+別|:1-5:bones:m;刂:6-7:knife:m
+有|:1-2:a hand:m;月:3-6:meat:m
+開|門:1-8:gate:m;开:9-12:two hands lifting the bar:m
+閉|門:1-8:gate:m;才:9-11:a bar:m
+始|女:1-3:woman:m;台:4-8:stand:s
+終|糸:1-6:thread:m;冬:7-11:winter, the end:ms
+起|走:1-7:run:m;己:8-10:self:s
+帰|:1-2:the left side of 歸, simplified:x;帚:3-10:broom:m
+待|彳:1-3:step:m;寺:4-9:temple:s
+持|扌:1-3:hand:m;寺:4-9:temple:s
+借|亻:1-2:person:m;昔:3-10:long ago:s
+貸|代:1-5:in place of:ms;貝:6-12:money:m
+売|:1-3:go out (once 出):m;:4-7:buy (once 買):m
+使|亻:1-2:person:m;吏:3-8:an official:ms
+作|亻:1-2:person:m;乍:3-7:乍:s
+集|隹:1-8:bird:m;木:9-12:tree:m
+写|冖:1-2:roof:m;与:3-5:from 舄:s
+映|日:1-4:sun:m;央:5-9:centre:s
+去|:1-3:a person (once 大):m;厶:4-5:a doorway:m
+死|歹:1-4:bones:m;匕:5-6:a kneeling person:m
+切|七:1-2:seven:s;刀:3-4:knife:m
+注|氵:1-3:water:m;主:4-8:master:s
+計|言:1-7:words:m;十:8-9:ten:m
+建|聿:1-6:brush:m;廴:7-9:long stride:m
+研|石:1-5:stone:m;开:6-9:开:s
+究|穴:1-5:hole:m;九:6-7:nine:s
+京|亠:1-2:the roof:p;口:3-5:the building:p;小:6-8:the high base:p
+場|土:1-3:earth:m;昜:4-12:昜:s
+屋|尸:1-3:a roof:m;至:4-9:arrive:m
+館|飠:1-8:food:m;官:9-16:official:s
+室|宀:1-3:roof:m;至:4-9:arrive:ms
+堂|尚:1-8:尚:s;土:9-11:earth:m
+台|台:1-5:a different word, borrowed:x
+工|工:1-3:a carpenter's tool:p
+業|業:1-13:a rack for bells and drums:p
+公|八:1-2:opening up:m;厶:3-4:private:m
+代|亻:1-2:person:m;弋:3-5:弋:s
+度|:1-7:from 庶:s;又:8-9:hand:m
+以|:1-3:a plough:p;人:4-5:person:p
+文|文:1-4:a person with a tattoo on the chest:p
+字|宀:1-3:roof:m;子:4-6:child:ms
+英|艹:1-3:plant:m;央:4-8:centre:s
+漢|氵:1-3:water:m;:4-13:𦰩:s
+画|:1:what's left of the brush 聿:x;田:2-6:field:m;凵:7-8:the border drawn round it:m
+品|口:1-3:an item:m;口:4-6:an item:m;口:7-9:an item:m
+紙|糸:1-6:thread:m;氏:7-10:family:s
+曜|日:1-4:sun:m;翟:5-18:翟:s
+夕|夕:1-3:a crescent moon at dusk:p
+風|:1-3:凡:s;虫:4-9:insect:m
+質|:1-8:two axes 斤:m;貝:9-15:money:m
+足|口:1-3:the knee:p;:4-7:the foot:p
+理|王:1-4:jewel:m;里:5-11:village:s
+銀|金:1-8:metal:m;艮:9-14:艮:s
+森|木:1-4:tree:m;木:5-8:tree:m;木:9-12:tree:m
+林|木:1-4:tree:m;木:5-8:tree:m
+池|氵:1-3:water:m;也:4-6:也:s
+光|:1-3:fire, squashed:m;:4-6:a person 儿:m
+暑|日:1-4:sun:m;者:5-12:person:s
+寒|宀:1-3:roof:m;:4-10:a person wrapped in straw:m;冫:11-12:ice:m
+暗|日:1-4:sun:m;音:5-13:sound:s
+区|匸:1,4:a box:m;:2-3:the items inside (once 品):m
+県|県:1-9:a head hanging upside down:p
+市|:1-2:from 之:s;巾:3-5:cloth:m
+村|木:1-4:tree:m;寸:5-7:寸:s
+都|者:1-8:person:s;⻏:9-11:village:m
+門|:1-4:the left door:p;:5-8:the right door:p
+太|大:1-3:big:m;:4:an extra dot:m
+短|矢:1-5:arrow:m;豆:6-12:a small bowl on a stand:m
+低|亻:1-2:person:m;氐:3-7:氐:s
+正|一:1:the goal:m;止:2-5:foot:m
+好|女:1-3:woman:m;子:4-6:child:m
+洋|氵:1-3:water:m;羊:4-9:sheep:s
+引|弓:1-3:bow:m;丨:4:its string:m
+回|回:1-6:a whirlpool:p
+合|:1-3:the lid:p;口:4-6:the pot:p
+進|隹:1-8:bird:m;⻌:9-11:walk:m
+説|言:1-7:words:m;兌:8-14:兌:s
+産|:1-6:from 彦:s;生:7-11:born:m
+旅|:1-6:a flag:m;:7-10:people marching:m
+菜|艹:1-3:plant:m;采:4-11:pick by hand:ms
+首|:1-3:the hair:p;自:4-9:the head:p
+声|声:1-7:a stone chime being struck (the ear 耳 was dropped):x
+`;
+
+// Role labels shown under each part. Meaning parts need no label: that is the default.
+export const ROLES = { m: '', s: 'sound', ms: 'meaning + sound', p: '', x: 'shape only' };
+
+const strokeList = s => s.split(',').flatMap(r => { const [a, b = a] = r.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+export const PARTS = Object.fromEntries(PARTS_TEXT.trim().split('\n').map(l => {
+  const [ch, list] = l.split('|');
+  return [ch, list.split(';').map(p => { const [shape, strokes, en, role] = p.split(':'); return { shape, strokes: strokeList(strokes), en, role }; })];
+}));

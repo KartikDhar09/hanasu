@@ -10,7 +10,8 @@ import { prefetchClip } from './clips.js';
 import { icon } from './icons.js';
 
 const LEVELS = ['n5', 'n4'];
-const POOLS = { n5: pool(WORDS, 'n5'), n4: pool(WORDS, 'n4') };
+const POOLS = Object.fromEntries(LEVELS.map(l => [l, { hira: pool(WORDS, l, 'hira'), kata: pool(WORDS, l, 'kata') }]));
+const KATA_EVERY = 4; // every 4th puzzle of a level is all katakana (see pool() in crossword-gen.js for why)
 const key = (r, c) => `${r},${c}`;
 
 export function initCrossword(ctx) {
@@ -19,10 +20,13 @@ export function initCrossword(ctx) {
   let level = 'n5';
   const games = {}; // level → game; switching N5 / N4 keeps both in progress
 
+  const made = { n5: 0, n4: 0 }; // puzzles made per level this session, for the katakana turn
   function newGame(lv) {
-    const puz = makePuzzle(POOLS[lv]);
+    const script = ++made[lv] % KATA_EVERY === 0 ? 'kata' : 'hira';
+    const puz = makePuzzle(POOLS[lv][script]);
     // makePuzzle has never failed in 600 seeded runs, but if it ever did, try once more rather than show nothing.
-    const p = puz || makePuzzle(POOLS[lv]);
+    const p = puz || makePuzzle(POOLS[lv].hira);
+    p.script = puz ? script : 'hira';
     const first = p.entries[0];
     games[lv] = { puz: p, keys: keypad(p), fill: new Map(), bad: new Set(), solved: new Set(), shown: new Set(),
       sel: { r: first.r, c: first.c }, dir: first.dir };
@@ -77,9 +81,9 @@ export function initCrossword(ctx) {
       ${done ? `<div class="card xdone">${icon('finish')} <b>All ${puz.entries.length} words done.</b> ${g.shown.size ? `${g.shown.size} shown with Reveal.` : 'No reveals!'}
         <button class="btn primary" data-act="x-new">${icon('random')} New puzzle</button></div>` : ''}
       <div class="xgrid" id="xgrid">${cells}</div>
+      ${puz.script === 'kata' ? `<p class="xkata"><b lang="ja">カタカナ</b> puzzle: every answer is written in katakana. Every ${KATA_EVERY}th puzzle is one.</p>` : ''}
       ${cur && !done ? `<div class="xclue" aria-live="polite"><b>${cur.num} ${cur.dir === 'a' ? 'Across' : 'Down'}</b> ${clue(cur)}</div>
-      <div class="xkeys">${g.keys.map(k => `<button class="xk" data-act="x-key" data-arg="${k}" lang="ja">${k}</button>`).join('')}
-        <button class="xk wide" data-act="x-back" aria-label="Delete">${icon('backspace')}</button></div>` : ''}
+      ${keypadHtml(g.keys)}` : ''}
       <div class="row xtools">
         <button class="btn small" data-act="x-check">${icon('check-all')} Check</button>
         <button class="btn small" data-act="x-reveal" ${cur && !done ? '' : 'disabled'}>${icon('reveal')} Reveal this word</button>
@@ -97,6 +101,20 @@ export function initCrossword(ctx) {
           ${S().settings.hindi ? `<div class="hi" lang="hi-Latn">${esc(e.w.hg)}</div>` : ''}</li>`).join('')}</ul>` : ''}`;
     // The grid's column count is set through CSSOM: the self-only CSP blocks style attributes in HTML.
     document.getElementById('xgrid').style.setProperty('--cols', puz.cols);
+  }
+
+  // Keypad (v6.9.1, user: "improve the key layout, keep 5 in a row"): 5 keys a row in kana-chart order, so look-alikes
+  // sit side by side (か が, つ っ). Rows lined up by vowel (a i u e o columns) were measured: ~15 rows, too tall for a
+  // phone. Puzzles now use one script, but the blocks stay as a guard so a row never mixes hiragana and katakana.
+  // Delete comes last: double width when it fits, single when only one square is left on the last row (a double key
+  // would drop to a row of its own).
+  function keypadHtml(keys) {
+    const key = k => `<button class="xk" data-act="x-key" data-arg="${k}" lang="ja">${k}</button>`;
+    const hira = keys.filter(k => /[ぁ-ゖ]/.test(k)), kata = keys.filter(k => !/[ぁ-ゖ]/.test(k));
+    const blocks = [hira, kata].filter(b => b.length);
+    const del = `<button class="xk del${blocks[blocks.length - 1].length % 5 === 4 ? ' one' : ''}" data-act="x-back" aria-label="Delete">${icon('backspace')}</button>`;
+    return `<div class="xpad">${blocks.map((b, i) => `${blocks.length > 1 ? `<p class="xpad-h" lang="ja">${b === hira ? 'ひらがな' : 'カタカナ'}</p>` : ''}
+      <div class="xkeys">${b.map(key).join('')}${i === blocks.length - 1 ? del : ''}</div>`).join('')}</div>`;
   }
 
   // ---------- Playing ----------

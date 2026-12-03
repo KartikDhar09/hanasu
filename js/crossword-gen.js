@@ -20,9 +20,17 @@ export function rng(seed) {
 // loanwords stay even when the meaning matches (バナナ = "banana"): writing them in katakana is the practice.
 const plainLatin = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
 export const givesAway = w => /^[ぁ-ゖー]+$/.test(w.kana) && plainLatin(`${w.en} ${w.hg}`).split(' ').includes(plainLatin(w.ro).replace(/ /g, ''));
-export function pool(words, level) {
+// script: 'hira' = answers without katakana, 'kata' = katakana answers only, omitted = both.
+// v6.9.1: puzzles use one script each. Mixed, katakana words were almost never placed (ア can only cross ア, so a
+// katakana word had nothing to cross): 23 of 300 N5 puzzles and 2 of 300 N4 puzzles had any. A puzzle made only of
+// katakana words fills fine (8–9 words in 200 of 200 tries), so js/crossword.js makes every 4th puzzle one.
+// Words mixing both scripts (けしゴム) belong to neither puzzle kind: a puzzle stays all one script.
+const KATA = /[ァ-ヺ]/, ALL_KATA = /^[ァ-ヺー]+$/;
+const scriptOk = (kana, script) => !script || (script === 'kata' ? ALL_KATA.test(kana) : !KATA.test(kana));
+export function pool(words, level, script) {
   const seen = new Set();
-  return words.filter(w => w.level === level && KANA_ONLY.test(w.kana) && !givesAway(w) && !seen.has(w.kana) && seen.add(w.kana));
+  return words.filter(w => w.level === level && KANA_ONLY.test(w.kana) && !givesAway(w)
+    && scriptOk(w.kana, script) && !seen.has(w.kana) && seen.add(w.kana));
 }
 
 const key = (r, c) => `${r},${c}`;

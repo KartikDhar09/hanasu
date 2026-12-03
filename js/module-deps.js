@@ -119,6 +119,15 @@ export const DEPS = {
     "lessons-pics.js",
     "lessons.js"
   ],
+  crossword: [
+    "conjugate.js",
+    "crossword-gen.js",
+    "crossword.js",
+    "vocab-data.js",
+    "vocab-life.js",
+    "vocab-n4.js",
+    "vocab-n5.js"
+  ],
   board: [
     "board.js",
     "lessons-index.js",

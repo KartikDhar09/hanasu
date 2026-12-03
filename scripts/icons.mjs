@@ -67,6 +67,10 @@ export const NAMES = {
   quick: 'zap',                    // ⚡ quick mock
   note: 'sticky-note',             // 📝 lesson notes
   numbers: 'hash',                 // 🔢 stroke numbers
+  crossword: 'grid-3x3',           // Crossword tab (v6.9)
+  backspace: 'delete',             // crossword keypad: delete the last kana
+  reveal: 'eye',                   // crossword: show this word's answer
+  'check-all': 'check-check',      // crossword: check every square
 };
 
 export function buildIcons(dir) {

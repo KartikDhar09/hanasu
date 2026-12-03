@@ -427,6 +427,46 @@ test('every kanji has a memory story; look-alike groups and sound families hold 
   assert.deepEqual(fam['寺'].sort(), ['待', '持', '時', '特'].sort(), '寺 family');
   assert.ok(!fam['日'], 'leftover shapes (書\'s 日 is what is left of 者) are not sound families');
 });
+// Crossword (v6.9): the generator must always give a real crossword: connected, no words touching side-on, every
+// square's kana agreeing with each word through it, and a keypad holding every kana the answers need.
+{
+  const G = await import('../js/crossword-gen.js');
+  const { WORDS } = await import('../js/vocab-data.js');
+  test('crossword puzzles are valid for N5 and N4 (js/crossword-gen.js)', () => {
+    for (const lv of ['n5', 'n4']) {
+      const P = G.pool(WORDS, lv);
+      assert.ok(P.length > 500, `${lv}: crossword pool too small`);
+      assert.equal(new Set(P.map(w => w.kana)).size, P.length, `${lv}: one entry per spelling`);
+      for (const k of ['すし', 'きもの', 'まんが']) assert.ok(!P.some(w => w.kana === k), `${lv}: ${k}'s clue spells the answer, so it is left out`);
+      if (lv === 'n5') assert.ok(P.some(w => w.kana === 'バナナ'), 'katakana loanwords stay (writing them is the practice)');
+      for (let seed = 1; seed <= 150; seed++) {
+        const p = G.makePuzzle(P, G.rng(seed));
+        assert.ok(p, `${lv} seed ${seed}: no puzzle`);
+        assert.ok(p.entries.length >= G.MIN_WORDS && p.rows <= G.MAX && p.cols <= G.MAX, `${lv} seed ${seed}: size`);
+        assert.equal(new Set(p.entries.map(e => e.w.kana)).size, p.entries.length, `${lv} seed ${seed}: repeated answer`);
+        const owner = new Map();
+        for (const e of p.entries) e.cells.forEach(([r, c], i) => {
+          assert.equal(p.answer.get(`${r},${c}`), e.w.kana[i], `${lv} seed ${seed}: crossing disagrees`);
+          (owner.get(`${r},${c}`) || owner.set(`${r},${c}`, new Set()).get(`${r},${c}`)).add(e);
+        });
+        // Two filled squares side by side must belong to one word, or the grid would spell a non-word.
+        for (const k of p.answer.keys()) {
+          const [r, c] = k.split(',').map(Number);
+          for (const n of [`${r},${c + 1}`, `${r + 1},${c}`]) if (p.answer.has(n)) assert.ok([...owner.get(k)].some(e => owner.get(n).has(e)), `${lv} seed ${seed}: ${k} touches ${n}`);
+        }
+        // Connected: every word reachable from the first through shared squares.
+        const seen = new Set([p.entries[0]]), stack = [p.entries[0]];
+        while (stack.length) for (const [r, c] of stack.pop().cells) for (const e of owner.get(`${r},${c}`)) if (!seen.has(e)) { seen.add(e); stack.push(e); }
+        assert.equal(seen.size, p.entries.length, `${lv} seed ${seed}: not connected`);
+        const keys = new Set(G.keypad(p));
+        for (const ch of p.answer.values()) assert.ok(keys.has(ch), `${lv} seed ${seed}: keypad lacks ${ch}`);
+        const nums = p.entries.map(e => e.num);
+        assert.ok(Math.max(...nums) <= p.entries.length && Math.min(...nums) === 1, `${lv} seed ${seed}: clue numbers`);
+      }
+    }
+    assert.ok(!/localStorage|sessionStorage|indexedDB|fetch\(/.test(read('js/crossword.js') + read('js/crossword-gen.js')), 'crossword saves nothing and calls no server');
+  });
+}
 // "More ways to say it": tracks done so far (all will be covered when the batches finish).
 const WAYS_TRACKS = ['n5', 'office', 'corp'];
 const DLG_TRACKS = ['n5', 'office', 'corp']; // role-play lines done so far
@@ -1024,7 +1064,7 @@ test('search finds things by Japanese, kana, romaji (with or without long-vowel 
     for (const p of ['jlpt', 'talk']) used.add('path-' + p); // icon('path-' + p)
     for (const n of used) assert.ok(ICONS[n], `icon "${n}" is used but not in js/icons.js (add it to NAMES in scripts/icons.mjs)`);
     const inline = [...html.matchAll(/<svg class="ic" data-icon="([a-z-]+)" viewBox="0 0 24 24" aria-hidden="true" focusable="false">(.*?)<\/svg>/g)];
-    assert.equal(inline.length, 9, 'tab bar (6, the N5·N4 path moved into JLPT in v6.2) + header (3)');
+    assert.equal(inline.length, 10, 'tab bar (7: the N5·N4 path moved into JLPT in v6.2, Puzzle added in v6.9) + header (3)');
     // The tab bar sizes its columns from the tabs themselves; a fixed count goes stale when a tab is added or removed.
     const tabsRule = read('css/app.css').match(/^\.tabs \{[^}]*\}/m)?.[0] || '';
     assert.ok(/grid-auto-columns: 1fr/.test(tabsRule) && !/grid-template-columns/.test(tabsRule), '.tabs must use grid-auto-columns, not a fixed column count');

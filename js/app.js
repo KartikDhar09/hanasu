@@ -604,6 +604,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (mods.study?.keydown(e)) return;
+  if (mods.crossword?.keydown(e)) return;
   if (!sess) return;
   if (sess.kind === 'learn') {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); sess.queue[sess.i]?.intro ? actions['next-intro']() : sess.revealed ? null : reveal(); }
@@ -634,6 +635,7 @@ const LOADERS = {
     markLevel: (p, i, done) => PATH_IDS.includes(p) ? syncProgress({ level: { path: p, i, done } }) : Promise.resolve(false),
     resetPath: p => PATH_IDS.includes(p) ? syncProgress({ reset: p }) : Promise.resolve(false),
   })),
+  crossword: () => import('./crossword.js').then(m => m.initCrossword(shared())),
   search: () => import('./search.js').then(m => m.initSearch(shared())),
   board: () => import('./board.js').then(m => m.initBoard(shared())),
   lessons: () => import('./lessons.js').then(m => m.initLessons({
@@ -654,7 +656,7 @@ function loadSection(name) {
 const loadAll = () => loadPhrases().then(() => Promise.all(Object.keys(LOADERS).map(loadSection)));
 const moduleFor = h => /^speak/.test(h) ? 'speaking' : /^jlpt\/(reading|listening|mock)/.test(h) ? 'exam'
   : /^jlpt/.test(h) ? 'jlpt' : /^(study|particle|verb|grammar|kanji|counter|write)/.test(h) ? 'study'
-  : /^path\//.test(h) ? 'path' : /^lessons/.test(h) ? 'lessons' : h === 'search' ? 'search' : h === 'board' ? 'board' : null;
+  : /^path\//.test(h) ? 'path' : /^lessons/.test(h) ? 'lessons' : /^cross/.test(h) ? 'crossword' : h === 'search' ? 'search' : h === 'board' ? 'board' : null;
 
 // Runs an action; one that belongs to a section not loaded yet loads the sections first.
 // Settings work without the phrase data; everything else waits for it (it's usually loaded already).
@@ -670,7 +672,7 @@ function go(h) { if (location.hash.slice(1) === h) route(); else location.hash =
 async function route() {
   const h = location.hash.slice(1);
   Object.values(mods).forEach(m => m.clear());
-  const m = /^(speak|study|particle|verb|counter|grammar|kanji|jlpt|write|lessons|path\/\w+)/.exec(h)?.[1];
+  const m = /^(speak|study|particle|verb|counter|grammar|kanji|jlpt|write|lessons|cross|path\/\w+)/.exec(h)?.[1];
   // The N5·N4 path lives inside the JLPT tab since v6.2 (no tab of its own), so its screens light JLPT.
   const tab = ['particle', 'verb', 'counter', 'grammar', 'kanji', 'write'].includes(m) ? 'study' : m === 'path/jlpt' ? 'jlpt' : m ? m.replace('/', '-') : 'phrases';
   const tabs = [...document.querySelectorAll('#tabs a')];

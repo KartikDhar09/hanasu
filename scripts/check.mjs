@@ -436,11 +436,19 @@ test('every kanji has a memory story; look-alike groups and sound families hold 
     for (const lv of ['n5', 'n4']) {
       const P = G.pool(WORDS, lv);
       assert.ok(P.length > 500, `${lv}: crossword pool too small`);
+      const H = G.pool(WORDS, lv, 'hira'), KT = G.pool(WORDS, lv, 'kata');
+      assert.ok(H.every(w => !/[ァ-ヺ]/.test(w.kana)) && KT.every(w => /^[ァ-ヺー]+$/.test(w.kana)), `${lv}: script pools`);
+      assert.ok(P.length - H.length - KT.length <= 3, `${lv}: only a few mixed-script words (けしゴム) fall outside both pools`);
+      for (let seed = 1; seed <= 60; seed++) {
+        const k = G.makePuzzle(KT, G.rng(seed));
+        assert.ok(k && k.entries.length >= G.MIN_WORDS, `${lv} seed ${seed}: katakana puzzle too small`);
+        assert.ok([...k.answer.values()].every(ch => /[ァ-ヺー]/.test(ch)), `${lv} seed ${seed}: katakana puzzle has hiragana`);
+      }
       assert.equal(new Set(P.map(w => w.kana)).size, P.length, `${lv}: one entry per spelling`);
       for (const k of ['すし', 'きもの', 'まんが']) assert.ok(!P.some(w => w.kana === k), `${lv}: ${k}'s clue spells the answer, so it is left out`);
       if (lv === 'n5') assert.ok(P.some(w => w.kana === 'バナナ'), 'katakana loanwords stay (writing them is the practice)');
       for (let seed = 1; seed <= 150; seed++) {
-        const p = G.makePuzzle(P, G.rng(seed));
+        const p = G.makePuzzle(seed % 2 ? H : P, G.rng(seed));
         assert.ok(p, `${lv} seed ${seed}: no puzzle`);
         assert.ok(p.entries.length >= G.MIN_WORDS && p.rows <= G.MAX && p.cols <= G.MAX, `${lv} seed ${seed}: size`);
         assert.equal(new Set(p.entries.map(e => e.w.kana)).size, p.entries.length, `${lv} seed ${seed}: repeated answer`);
